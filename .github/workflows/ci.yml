@@ -1,0 +1,99 @@
+name: I2P Patch CI
+
+on:
+  push:
+    branches: [ "main", "master" ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  verify-patch:
+    name: Verify I2P Firefox/Focus Patch Kit
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Validate WebExtension manifest, JS, and patch script
+        run: |
+          bash -n apply-patch.sh
+          python3 -c 'import json; json.load(open("assets/i2p_guard/manifest.json"))'
+          node --check assets/i2p_guard/background.js
+
+          MOCK_DIR="${RUNNER_TEMP}/mock-focus"
+          mkdir -p "${MOCK_DIR}/app/src/main"
+          printf '<manifest><application android:name=".App"></application></manifest>\n' > "${MOCK_DIR}/app/src/main/AndroidManifest.xml"
+          ./apply-patch.sh "${MOCK_DIR}"
+          grep -q 'android:usesCleartextTraffic="true"' "${MOCK_DIR}/app/src/main/AndroidManifest.xml"
+          test -f "${MOCK_DIR}/app/src/main/assets/i2p_guard/background.js"
+          test -f "${MOCK_DIR}/app/src/main/java/org/mozilla/i2p/I2pGeckoConfig.kt"
+          test -f "${MOCK_DIR}/app/src/main/java/org/mozilla/i2p/I2pPolicy.kt"
+
+      - name: Run I2P policy & error-page unit tests
+        run: gradle -p tests test --stacktrace
+
+      - name: Package patch bundle
+        run: |
+          mkdir -p dist
+          tar -czf dist/i2p-firefox-patch.tar.gz \
+            README.md \
+            LICENSE \
+            apply-patch.sh \
+            assets/ \
+            patches/
+          (cd dist && sha256sum i2p-firefox-patch.tar.gz > SHA256SUMS.txt)
+
+      - name: Upload unit test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: i2p-policy-test-report
+          path: tests/build/reports/tests/test/
+          if-no-files-found: ignore
+
+      - name: Upload patch bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: i2p-firefox-patch
+          path: dist/*
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="I2P Firefox/Focus Patch ${TAG}"
+            PRERELEASE_FLAG=""
+          else
+            TAG="patch-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+            TITLE="I2P Firefox/Focus Patch (${TAG})"
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* \
+              --title "$TITLE" \
+              --target "$GITHUB_SHA" \
+              --notes "Automated I2P patch bundle from \`${GITHUB_SHA::7}\`." \
+              $PRERELEASE_FLAG
+          fi

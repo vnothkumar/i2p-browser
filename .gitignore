@@ -1,7 +1,8 @@
-# Gradle build artifacts
+# Packaging & build artifacts
 .gradle/
 build/
 **/build/
+dist/
 
 # Android / IDE
 local.properties
