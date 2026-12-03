@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">I2P-Only Browser</string>
+    <string name="address_hint">Enter .i2p address (e.g. stats.i2p)</string>
+    <string name="cd_i2p_shield">I2P-only enforcement active</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_forward">Forward</string>
+    <string name="cd_reload_stop">Reload or stop</string>
+    <string name="cd_clear_session">Clear session and reset</string>
+    <string name="cd_settings">Proxy settings</string>
+    <string name="neutral_title">I2P-Only Browser</string>
+    <string name="neutral_subtitle">Strict .i2p-only • No search engine • Private session</string>
+    <string name="neutral_hint">Enter a .i2p or .b32.i2p destination above. http:// is added automatically.</string>
+    <string name="session_cleared_toast">Private session cleared</string>
+    <string name="settings_title">I2P Proxy &amp; Local Hosts</string>
+    <string name="settings_proxy_host">External I2P Proxy Host</string>
+    <string name="settings_proxy_port">External I2P Proxy Port</string>
+    <string name="settings_allow_console">Allow local router console</string>
+    <string name="settings_console_host">Router Console Host (loopback only)</string>
+    <string name="settings_console_port">Router Console Port</string>
+    <string name="settings_add_host">Add local .i2p autocomplete host</string>
+    <string name="settings_add_host_btn">Add</string>
+    <string name="settings_reset_hosts">Reset local hosts</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_cancel">Cancel</string>
+</resources>
