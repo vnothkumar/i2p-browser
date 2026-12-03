@@ -32,7 +32,15 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "${RUNNER_TEMP}/release.keystore"
+            cleaned="$(printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]')"
+            cleaned="${cleaned#KEYSTORE_BASE64=}"
+            cleaned="${cleaned%\"}"
+            cleaned="${cleaned#\"}"
+            if ! printf '%s' "$cleaned" | base64 --decode > "${RUNNER_TEMP}/release.keystore"; then
+              echo "ERROR: KEYSTORE_BASE64 secret is not valid Base64 (cleaned length: ${#cleaned} chars)."
+              echo "Make sure you pasted ONLY the Base64 value (without 'KEYSTORE_BASE64=' and without truncation)."
+              exit 1
+            fi
             echo "KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "$GITHUB_ENV"
           else
             echo "No KEYSTORE_BASE64 secret configured; building unsigned release artifacts."
