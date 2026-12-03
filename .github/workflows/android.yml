@@ -3,6 +3,7 @@ name: Android CI
 on:
   push:
     branches: [ "main", "master" ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
@@ -11,6 +12,8 @@ jobs:
   build-and-test:
     name: Build & Verify I2P-Only Browser
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -91,3 +94,35 @@ jobs:
         with:
           name: i2p-browser-release-aab
           path: app/build/outputs/bundle/release/*.aab
+
+      - name: Publish GitHub Release with all APKs and AAB
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          STAGE_DIR="${RUNNER_TEMP}/release-assets"
+          mkdir -p "$STAGE_DIR"
+          cp app/build/outputs/apk/debug/*.apk "$STAGE_DIR"/
+          cp app/build/outputs/apk/release/*.apk "$STAGE_DIR"/
+          cp app/build/outputs/bundle/release/*.aab "$STAGE_DIR"/
+          (cd "$STAGE_DIR" && sha256sum *.apk *.aab > SHA256SUMS.txt)
+
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            TITLE="I2P-Only Browser ${TAG}"
+            PRERELEASE_FLAG=""
+          else
+            TAG="build-${GITHUB_RUN_NUMBER}-${GITHUB_SHA::7}"
+            TITLE="I2P-Only Browser (${TAG})"
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$STAGE_DIR"/* --clobber
+          else
+            gh release create "$TAG" "$STAGE_DIR"/* \
+              --title "$TITLE" \
+              --target "$GITHUB_SHA" \
+              --notes "Automated build from \`${GITHUB_SHA::7}\`. Includes debug APKs, release APKs, release AAB, and \`SHA256SUMS.txt\`." \
+              $PRERELEASE_FLAG
+          fi
