@@ -391,7 +391,7 @@ class MainActivity : AppCompatActivity(), SettingsDialogFragment.Listener {
         return object : GeckoSession.PermissionDelegate {
             override fun onAndroidPermissionsRequest(
                 session: GeckoSession,
-                permissions: Array<String>,
+                permissions: Array<String>?,
                 callback: GeckoSession.PermissionDelegate.Callback
             ) {
                 callback.reject()
